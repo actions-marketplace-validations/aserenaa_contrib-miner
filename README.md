@@ -20,7 +20,7 @@ walks to every day you contributed and mines it out. The busier the day, the ric
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: light)" srcset="docs/sample-light.gif">
-    <img src="docs/sample.gif" alt="An 8-bit miner climbing down into a contribution graph, walking through tunnels and striking coal, copper, gold and diamond ore from the side while a contribution counter climbs" width="864">
+    <img src="docs/sample.gif" alt="An 8-bit miner climbing down into a contribution graph under a winter sky with snowy pines and a snowman, walking through tunnels and striking coal, copper, gold and diamond ore from the side while a contribution counter climbs" width="864">
   </picture>
 </p>
 
@@ -33,7 +33,7 @@ walks to every day you contributed and mines it out. The busier the day, the ric
 - 📊 **A closing stats card** — total contributions, active days, days per ore, your best day and your longest streak.
 - ⏱️ **A loop that fits** — busy years speed up automatically, so the animation stays around 30 seconds and never plays faster than 25 frames per second.
 - 🪶 **Small** — each frame stores only the pixels that changed, so a full year is usually 100 to 250 KB.
-- 🌗 **Dark and light** — a night sky or a daytime one with clouds, switched by the viewer's GitHub theme.
+- 🌗 **Dark and light** — a night sky or a daytime one with clouds, switched by the viewer's GitHub theme. Both follow the season: snowy pines and a snowman in winter, blossoms in spring, a beach with volleyball in summer, and falling leaves in autumn.
 - 🔍 **Crisp at any size** — drawn at 1 pixel per sprite pixel and upscaled with nearest-neighbour sampling.
 - 🔒 **No servers, no secrets** — runs inside your own Actions with the default token, and publishes to a separate branch so your profile history stays clean.
 
@@ -102,6 +102,7 @@ Only want one theme? Drop `light_output` and the `<source>` line.
 | `year` | none | A calendar year such as `2025`; empty means the last twelve months |
 | `theme` | `dark` | Theme of `output`: `dark` or `light` |
 | `light_output` | none | Also write a light-theme GIF here, from the same data |
+| `sky` | `auto` | Seasonal sky and scenery: `auto`, `none`, `winter`, `spring`, `summer` or `autumn` |
 | `scale` | `2` | Integer upscale factor, 1 to 8 |
 | `max_seconds` | `30` | Target loop length. Busy years speed up to fit, `0` keeps the natural speed |
 | `github_token` | `github.token` | Token for the GraphQL API |

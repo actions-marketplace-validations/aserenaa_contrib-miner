@@ -21,6 +21,9 @@ inputs:
   light_output:
     description: Optional path for a second, light-theme GIF rendered from the same data.
     default: ""
+  sky:
+    description: Seasonal sky and scenery, auto, none, winter, spring, summer or autumn. Auto follows the date.
+    default: auto
   scale:
     description: Integer upscale factor for crisp pixels (1-8).
     default: "2"
@@ -39,7 +42,7 @@ outputs:
 runs:
   using: composite
   steps:
-    - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+    - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
       with:
         python-version: "3.12"
     - name: Install contrib-miner
@@ -50,7 +53,7 @@ runs:
     - name: Render GIF
       shell: bash
       run: |
-        args=(--user "$USER_NAME" --output "$OUTPUT" --theme "$THEME" --scale "$SCALE" --max-seconds "$MAX_SECONDS")
+        args=(--user "$USER_NAME" --output "$OUTPUT" --theme "$THEME" --sky "$SKY" --scale "$SCALE" --max-seconds "$MAX_SECONDS")
         if [ -n "$LIGHT_OUTPUT" ]; then args+=(--light-output "$LIGHT_OUTPUT"); fi
         if [ -n "$YEAR" ]; then args+=(--year "$YEAR"); fi
         contrib-miner "${args[@]}"
@@ -58,6 +61,7 @@ runs:
         USER_NAME: ${{ inputs.github_user_name }}
         OUTPUT: ${{ inputs.output }}
         THEME: ${{ inputs.theme }}
+        SKY: ${{ inputs.sky }}
         YEAR: ${{ inputs.year }}
         LIGHT_OUTPUT: ${{ inputs.light_output }}
         SCALE: ${{ inputs.scale }}

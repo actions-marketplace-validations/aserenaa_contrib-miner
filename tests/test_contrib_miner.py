@@ -8,6 +8,7 @@ from PIL import Image, ImageSequence
 from contrib_miner import seasons as Z
 from contrib_miner import sprites as S
 from contrib_miner.fetch import Day, build_query, parse_calendar, sample_calendar, year_range
+from contrib_miner.layout import GRASS_Y
 from contrib_miner.render import (
     FASTEST,
     GRID_Y,
@@ -236,18 +237,39 @@ class ThemeTests(unittest.TestCase):
 class SeasonTests(unittest.TestCase):
     def test_auto_picks_by_date(self):
         cases = {
+            datetime.date(2026, 8, 31): None,
+            datetime.date(2026, 9, 1): "independence",
+            datetime.date(2026, 9, 16): "independence",
+            datetime.date(2026, 9, 17): None,
             datetime.date(2026, 10, 14): None,
             datetime.date(2026, 10, 15): "halloween",
-            datetime.date(2026, 11, 1): "halloween",
-            datetime.date(2026, 11, 2): None,
+            datetime.date(2026, 10, 31): "halloween",
+            datetime.date(2026, 11, 1): "dia-de-muertos",
+            datetime.date(2026, 11, 2): "dia-de-muertos",
+            datetime.date(2026, 11, 3): None,
             datetime.date(2026, 12, 1): "christmas",
             datetime.date(2026, 12, 26): "christmas",
-            datetime.date(2026, 12, 27): None,
+            datetime.date(2026, 12, 27): "new-year",
+            datetime.date(2026, 12, 31): "new-year",
+            datetime.date(2027, 1, 1): "new-year",
+            datetime.date(2027, 1, 2): "new-year",
+            datetime.date(2027, 1, 3): None,
             datetime.date(2027, 6, 1): None,
+            datetime.date(2027, 6, 16): None,
+            datetime.date(2027, 6, 17): "quebec",
+            datetime.date(2027, 6, 24): "quebec",
+            datetime.date(2027, 6, 25): "canada-day",
+            datetime.date(2027, 7, 1): "canada-day",
+            datetime.date(2027, 7, 2): "canada-day",
+            datetime.date(2027, 7, 3): None,
         }
         for day, expected in cases.items():
             season = Z.resolve("auto", today=day)
             self.assertEqual(season.name if season else None, expected, day)
+
+    def test_new_year_banner_welcomes_the_coming_year(self):
+        self.assertEqual(Z._coming_year(datetime.date(2026, 12, 27)), 2027)
+        self.assertEqual(Z._coming_year(datetime.date(2027, 1, 2)), 2027)
 
     def test_explicit_and_unknown_choices(self):
         self.assertIsNone(Z.resolve("none"))
@@ -272,12 +294,82 @@ class SeasonTests(unittest.TestCase):
                 dressed = Scene(cal, theme, season).base
                 self.assertEqual(dressed.px[below:], plain.px[below:], f"{season.name}/{theme} changed the mine")
 
+    def test_new_year_fireworks_animate_in_the_sky_only(self):
+        cal = sample_calendar("tester")
+        scene = Scene(cal, season=Z.SEASONS["new-year"])
+        miner = (0, 0, S.MINER_UP)
+        frames = [scene.frame(tick, 0, miner).px for tick in range(40)]
+        below = GRASS_Y * scene.w
+        self.assertGreater(len({bytes(f[:below]) for f in frames}), 1)
+        self.assertEqual({bytes(f[below:]) for f in frames}, {bytes(frames[0][below:])})
+
     def test_seasonal_gif_decodes(self):
         with tempfile.TemporaryDirectory() as tmp:
             for season in Z.SEASONS.values():
                 out = render_gif(sample_calendar("tester"), Path(tmp) / f"{season.name}.gif", scale=1, season=season)
                 bg = Image.open(out).convert("RGB").getpixel((0, 0))
                 self.assertEqual(bg, tuple(bytes.fromhex(season.palette_by_theme["dark"]["bg"][1:])))
+
+
+class SkyTests(unittest.TestCase):
+    def test_auto_picks_the_season_of_the_year(self):
+        cases = {
+            datetime.date(2026, 12, 1): "winter",
+            datetime.date(2027, 2, 28): "winter",
+            datetime.date(2027, 3, 1): "spring",
+            datetime.date(2027, 5, 31): "spring",
+            datetime.date(2027, 6, 1): "summer",
+            datetime.date(2027, 8, 31): "summer",
+            datetime.date(2027, 9, 1): "autumn",
+            datetime.date(2027, 11, 30): "autumn",
+        }
+        for day, expected in cases.items():
+            self.assertEqual(Z.resolve_sky("auto", today=day).name, expected, day)
+
+    def test_explicit_and_unknown_choices(self):
+        self.assertIsNone(Z.resolve_sky("none"))
+        self.assertEqual(Z.resolve_sky("summer").name, "summer")
+        with self.assertRaises(ValueError):
+            Z.resolve_sky("monsoon")
+
+    def test_skies_cover_every_month_and_theme_with_known_colours(self):
+        names = {name for name, _ in S.PALETTE}
+        months = sorted(m for sky in Z.SKIES.values() for m in sky.months)
+        self.assertEqual(months, list(range(1, 13)))
+        for sky in Z.SKIES.values():
+            self.assertEqual(set(sky.palette_by_theme), set(S.THEMES), sky.name)
+            for overrides in sky.palette_by_theme.values():
+                self.assertLessEqual(set(overrides), names, sky.name)
+
+    def test_skies_only_dress_the_surface(self):
+        cal = sample_calendar("tester")
+        plain = Scene(cal).base
+        below = GRID_Y * plain.w
+        for sky in Z.SKIES.values():
+            for theme in S.THEMES:
+                dressed = Scene(cal, theme, sky=sky).base
+                self.assertNotEqual(dressed.px[:below], plain.px[:below], f"{sky.name}/{theme} added no scenery")
+                self.assertEqual(dressed.px[below:], plain.px[below:], f"{sky.name}/{theme} changed the mine")
+
+    def test_holiday_scenery_replaces_the_sky_scenery(self):
+        cal = sample_calendar("tester")
+        christmas = Z.SEASONS["christmas"]
+        self.assertEqual(
+            Scene(cal, season=christmas, sky=Z.SKIES["winter"]).base.px, Scene(cal, season=christmas).base.px
+        )
+
+    def test_sky_recolours_the_background_and_holidays_win(self):
+        cal = sample_calendar("tester")
+        winter = Z.SKIES["winter"]
+        with tempfile.TemporaryDirectory() as tmp:
+            for theme in S.THEMES:
+                out = render_gif(cal, Path(tmp) / f"{theme}.gif", scale=1, theme=theme, sky=winter)
+                bg = Image.open(out).convert("RGB").getpixel((0, 0))
+                self.assertEqual(bg, tuple(bytes.fromhex(winter.palette_by_theme[theme]["bg"][1:])), theme)
+            christmas = Z.SEASONS["christmas"]
+            out = render_gif(cal, Path(tmp) / "xmas.gif", scale=1, season=christmas, sky=winter)
+            bg = Image.open(out).convert("RGB").getpixel((0, 0))
+        self.assertEqual(bg, tuple(bytes.fromhex(christmas.palette_by_theme["dark"]["bg"][1:])))
 
 
 if __name__ == "__main__":
